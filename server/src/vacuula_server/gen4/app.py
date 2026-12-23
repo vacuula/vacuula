@@ -201,6 +201,9 @@ def post_promote(req: RouterHandler, serial: str, map_id: str) -> None:
             select(Boundary)
             .where(Boundary.floorplan == map_id, Boundary.enabled == True)
         ).scalars().all()
+        # The editor can save a shape before it has enough points to draw, and
+        # PIL raises on those
+        boundaries = [b for b in boundaries if len(b.vertices or []) >= 2]
 
         promoted_map_id = session.scalar(
             select(FloorPlan.id)
