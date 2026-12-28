@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 302 281.99994"
+   width="302"
+   height="281.99994"
+   version="1.1"
+   id="svg22"
+   sodipodi:docname="nel.svg"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview22"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     showgrid="false"
+     inkscape:zoom="1.015"
+     inkscape:cx="307.38916"
+     inkscape:cy="7.8817734"
+     inkscape:window-width="1918"
+     inkscape:window-height="1038"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg22" />
+  <defs
+     id="defs13">
+    <linearGradient
+       id="swatch23"
+       inkscape:swatch="solid">
+      <stop
+         style="stop-color:#1d1d1d;stop-opacity:1;"
+         offset="0"
+         id="stop23" />
+    </linearGradient>
+    <filter
+       id="drop-shadow"
+       x="0"
+       y="0"
+       width="1"
+       height="1">
+      <feDropShadow
+         dx="0"
+         dy="15"
+         stdDeviation="12"
+         flood-color="#000000"
+         flood-opacity="0.4" />
+    </filter>
+    <filter
+       id="glow"
+       x="-0.27428571"
+       y="-0.48"
+       width="1.5485714"
+       height="1.96">
+      <feGaussianBlur
+         stdDeviation="4"
+         result="coloredBlur"
+         id="feGaussianBlur1" />
+      <feMerge
+         id="feMerge2">
+        <feMergeNode
+           in="coloredBlur"
+           id="feMergeNode1" />
+        <feMergeNode
+           in="SourceGraphic"
+           id="feMergeNode2" />
+      </feMerge>
+    </filter>
+    <linearGradient
+       id="body-grad"
+       x1="47.349686"
+       y1="50.707832"
+       x2="339.17838"
+       y2="342.53653"
+       gradientTransform="scale(1.0348537,0.96632014)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#4a4e54"
+         id="stop2" />
+      <stop
+         offset="50%"
+         stop-color="#2c2f33"
+         id="stop3" />
+      <stop
+         offset="100%"
+         stop-color="#151719"
+         id="stop4" />
+    </linearGradient>
+    <linearGradient
+       id="bumper-grad"
+       x1="18.25742"
+       y1="136.93063"
+       x2="127.80193"
+       y2="136.93063"
+       gradientTransform="scale(2.7386128,0.36514837)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#111"
+         id="stop5" />
+      <stop
+         offset="10%"
+         stop-color="#222"
+         id="stop6" />
+      <stop
+         offset="90%"
+         stop-color="#222"
+         id="stop7" />
+      <stop
+         offset="100%"
+         stop-color="#111"
+         id="stop8" />
+    </linearGradient>
+    <radialGradient
+       id="lidar-grad"
+       cx="200"
+       cy="285"
+       r="30"
+       fx="200"
+       fy="285"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#333"
+         id="stop9" />
+      <stop
+         offset="70%"
+         stop-color="#111"
+         id="stop10" />
+      <stop
+         offset="100%"
+         stop-color="#000"
+         id="stop11" />
+    </radialGradient>
+    <linearGradient
+       id="dustbin-grad"
+       x1="89.441902"
+       y1="158.08614"
+       x2="89.441902"
+       y2="280.30399"
+       gradientTransform="scale(1.328455,0.75275415)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#222"
+         id="stop12" />
+      <stop
+         offset="100%"
+         stop-color="#111"
+         id="stop13" />
+    </linearGradient>
+  </defs>
+  <rect
+     style="fill:#1f2124;fill-opacity:1;stroke:#1f2124;stroke-width:0.998356;stroke-opacity:1;paint-order:fill markers stroke"
+     id="rect23"
+     width="302.35077"
+     height="281.45105"
+     x="0.69583535"
+     y="1.3924917" />
+  <g
+     transform="rotate(180,175.5,165.49997)"
+     id="g22">
+    <g
+       filter="url(#drop-shadow)"
+       id="g13">
+      <path
+         d="M 50,180 V 80 A 30,30 0 0 1 80,50 h 240 a 30,30 0 0 1 30,30 v 100 a 150,150 0 0 1 -300,0 z"
+         fill="#000000"
+         opacity="0.5"
+         id="path13" />
+    </g>
+    <g
+       id="robot-body">
+      <path
+         d="M 50,180 V 80 A 30,30 0 0 1 80,50 h 240 a 30,30 0 0 1 30,30 v 100 a 150,150 0 0 1 -300,0 z"
+         fill="url(#body-grad)"
+         stroke="#555555"
+         stroke-width="2"
+         id="path14"
+         style="fill:url(#body-grad)" />
+      <!-- Bumper follows body corners but stays straight across -->
+      <path
+         d="M 50,90 V 80 A 30,30 0 0 1 80,50 h 240 a 30,30 0 0 1 30,30 v 10 z"
+         fill="url(#bumper-grad)"
+         id="path15"
+         style="fill:url(#bumper-grad)" />
+      <!-- Straight lower bumper edge -->
+      <line
+         x1="50"
+         y1="90"
+         x2="350"
+         y2="90"
+         stroke="#111111"
+         stroke-width="3"
+         id="line15" />
+    </g>
+    <g
+       id="lidar">
+      <circle
+         cx="200"
+         cy="285"
+         r="34.66"
+         fill="#222222"
+         stroke="#444444"
+         stroke-width="2"
+         id="circle15" />
+      <circle
+         cx="200"
+         cy="285"
+         r="30"
+         fill="url(#lidar-grad)"
+         id="circle16"
+         style="fill:url(#lidar-grad)" />
+      <circle
+         cx="200"
+         cy="285"
+         r="12"
+         fill="#000000"
+         stroke="#111111"
+         stroke-width="4"
+         id="circle17" />
+    </g>
+    <g
+       id="g21">
+      <!-- FANGS -->
+      <g
+         id="vampire-fangs"
+         transform="rotate(180,200,210)">
+        <!-- LEFT FANG -->
+        <g
+           id="left-fang">
+          <!-- placed at bottom of dustbin -->
+          <g
+             transform="translate(160,325)"
+             id="g18">
+            <path
+               d="M -12,-20 0,22 v -45 z"
+               fill="#ffffff"
+               id="path17" />
+            <path
+               d="M 0,22 12,-20 0,-23 Z"
+               fill="#cccccc"
+               id="path18" />
+          </g>
+        </g>
+        <!-- RIGHT FANG -->
+        <g
+           id="right-fang">
+          <g
+             transform="translate(240,325)"
+             id="g20">
+            <path
+               d="M -12,-20 0,22 v -45 z"
+               fill="#ffffff"
+               id="path19" />
+            <path
+               d="M 0,22 12,-20 0,-23 Z"
+               fill="#cccccc"
+               id="path20" />
+          </g>
+        </g>
+      </g>
+    </g>
+    <g
+       id="dustbin">
+      <path
+         d="m 120,120 h 160 l -10,60 c 0,20 -40,30 -70,30 -30,0 -70,-10 -70,-30 z"
+         fill="url(#dustbin-grad)"
+         stroke="#3a3e42"
+         stroke-width="2"
+         transform="matrix(1.5,0,0,1.5,-100,-75)"
+         id="path21"
+         style="fill:url(#dustbin-grad);stroke:#1d1d1d;stroke-opacity:1" />
+    </g>
+    <g
+       id="vampire-eyes"
+       transform="translate(200,205)">
+      <!-- LEFT EYE -->
+      <polygon
+         points="-55,10 -60,-10 -25,0 "
+         fill="#ff0033"
+         filter="url(#glow)"
+         id="polygon21" />
+      <!-- RIGHT EYE -->
+      <polygon
+         points="55,10 60,-10 25,0 "
+         fill="#ff0033"
+         filter="url(#glow)"
+         id="polygon22" />
+    </g>
+  </g>
+  <text
+     xml:space="preserve"
+     style="font-weight:200;font-size:26.6667px;font-family:'DejaVu Sans';-inkscape-font-specification:'DejaVu Sans, Ultra-Light';writing-mode:lr-tb;direction:ltr;fill:#fe0031;fill-opacity:1;stroke:#fe0031;stroke-width:3.77953;stroke-opacity:1;paint-order:fill markers stroke"
+     x="91.704155"
+     y="213.96217"
+     id="text22"><tspan
+       sodipodi:role="line"
+       id="tspan22"
+       x="91.704155"
+       y="213.96217"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:78.6667px;font-family:Sans;-inkscape-font-specification:'Sans, Normal';font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;fill:#fe0031;fill-opacity:1;stroke:#fe0031;stroke-opacity:1">Nel</tspan></text>
+</svg>

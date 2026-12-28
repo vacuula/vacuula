@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import logoVacuula from '../assets/logo.svg'
+import logoVacuula from '../assets/nel.svg'
 import logoRobot from '../assets/robot.svg'
 
 // Mascot shown on the home page, the loading spinner and the tab icon.
