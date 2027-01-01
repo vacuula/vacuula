@@ -23,7 +23,8 @@ from vacuula_server.error_messages import describe
 
 logger = logging.getLogger(__name__)
 
-ALL_EVENTS = ("error", "alert", "finished", "offline", "online", "low_battery")
+ALL_EVENTS = ("error", "alert", "started", "paused", "resumed", "finished",
+              "offline", "online", "low_battery")
 
 # Gen3 (numeric state/action, see app/src/types/neato/gen3/state.ts)
 _GEN3_CLEANING_ACTIONS = {1, 2, 3, 11}  # house/spot/manual/map cleaning
@@ -110,7 +111,8 @@ class _RobotTrack:
     alert: str = ""
     error_sent_at: float = 0.0
     alert_sent_at: float = 0.0
-    was_cleaning: bool = False
+    was_cleaning: bool = False  # a cleaning session is in progress
+    paused_now: bool = False
     low_battery_reported: bool = False
 
 
@@ -290,8 +292,29 @@ class NotificationEngine:
                         serial=serial, name=display))
                 setattr(track, kind, current)
 
-            if cleaning:
+            # Cleaning lifecycle. was_cleaning tracks the whole session
+            # (until done), so an error that briefly takes the robot out
+            # of the cleaning state does not re-fire "started" when it
+            # recovers; paused -> cleaning is "resumed", never "started".
+            if not first:
+                lifecycle = None
+                if paused and track.was_cleaning and not track.paused_now:
+                    lifecycle = ("paused", f"{display} paused",
+                                 f"{display} cleaning paused.", "pause_button")
+                elif cleaning and track.paused_now:
+                    lifecycle = ("resumed", f"{display} resumed cleaning",
+                                 f"{display} resumed cleaning.", "play_button")
+                elif cleaning and not track.was_cleaning:
+                    lifecycle = ("started", f"{display} started cleaning",
+                                 f"{display} started cleaning.", "broom")
+                if lifecycle and lifecycle[0] in self.config.events:
+                    event, title, message, tags = lifecycle
+                    out.append(Notification(
+                        event, title, message, priority="low", tags=tags,
+                        serial=serial, name=display))
+            if cleaning or paused:
                 track.was_cleaning = True
+            track.paused_now = bool(paused)
             if done and track.was_cleaning and not first and "finished" in self.config.events:
                 battery = f" Battery {charge:.0f}%." if isinstance(charge, (int, float)) else ""
                 out.append(Notification(
@@ -301,6 +324,7 @@ class NotificationEngine:
                     serial=serial, name=display))
             if done:
                 track.was_cleaning = False
+                track.paused_now = False
 
             if isinstance(charge, (int, float)):
                 low = (charge <= self.config.low_battery_pct

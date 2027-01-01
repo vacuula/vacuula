@@ -15,7 +15,7 @@ services:
       # Notifications (off until a channel is set; see README):
       # - NTFY_TOPIC=CHANGE_ME-to-a-long-random-topic
       # - NOTIFICATION_CLICK_URL=https://vacuula.example.com
-      # - NOTIFICATION_EVENTS=error,alert,finished,offline,online,low_battery
+      # - NOTIFICATION_EVENTS=error,alert,started,paused,resumed,finished,offline,online,low_battery
       # - NOTIFICATION_IGNORE_CODES=lw_hanging,rw_hanging # silence specific error/alert codes (* wildcards ok)
       # - NOTIFICATION_ONLY_CODES= # if set, only these error/alert codes notify
     volumes:

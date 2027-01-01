@@ -137,8 +137,8 @@ We have made an easy to use installer to set your robot up!
 The server can push robot alerts to [ntfy](https://ntfy.sh) and/or a generic
 webhook. Notifications are off until a channel is configured, and are
 transition-only: the state a robot is already in when the server starts does
-not re-alert. Events: `error`, `alert` (plus cleared), `finished` cleaning,
-`offline`/`online`, and `low_battery` while undocked. Tapping a notification
+not re-alert. Events: `error`, `alert` (plus cleared), cleaning `started`/`paused`/
+`resumed`/`finished`, `offline`/`online`, and `low_battery` while undocked. Tapping a notification
 opens the web app on that specific robot (`/?robot=<serial>`), which also
 works as a shareable deep link.
 
@@ -165,7 +165,7 @@ on your LAN.
 | NOTIFICATION_WEBHOOK_URL      | *(unset)*      | POST a JSON payload (`event`, `title`, `message`, `priority`, `serial`, `name`, `click`) to this URL |
 | NOTIFICATIONS_ENABLED         | auto           | On when a channel above is set; set `false` to force off             |
 | NOTIFICATION_CLICK_URL        | *(unset)*      | Public base URL of this web app (e.g. `https://vacuula.example.com`) for tap-through deep links |
-| NOTIFICATION_EVENTS           | all            | Comma-separated subset of `error,alert,finished,offline,online,low_battery` |
+| NOTIFICATION_EVENTS           | all            | Comma-separated subset of `error,alert,started,paused,resumed,finished,offline,online,low_battery` |
 | NOTIFICATION_IGNORE_CODES     | *(unset)*      | Comma-separated robot error/alert codes to never notify about, e.g. `lw_hanging,rw_hanging` for wheel-off-ground noise that doesn't stop the robot. `*` wildcards work (`*_hanging`); matching is case-insensitive |
 | NOTIFICATION_ONLY_CODES       | *(unset)*      | If set, only these error/alert codes notify (same pattern syntax; the ignore list still wins). Other event types are unaffected |
 | NOTIFICATION_OFFLINE_SECONDS  | 90             | How long a robot must be disconnected before it is reported offline  |

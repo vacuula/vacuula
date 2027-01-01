@@ -84,7 +84,7 @@ NOTIFICATIONS_ENABLED: bool = _get_bool_env(
 # Public base URL of the web app, used for tap-through deep links
 # ({NOTIFICATION_CLICK_URL}/?robot=<serial>). Leave unset for no link.
 NOTIFICATION_CLICK_URL: str | None = _get_str_env("NOTIFICATION_CLICK_URL", None)
-# Comma-separated subset of: error,alert,finished,offline,online,low_battery
+# Comma-separated subset of: error,alert,started,paused,resumed,finished,offline,online,low_battery
 NOTIFICATION_EVENTS: str | None = _get_str_env("NOTIFICATION_EVENTS", None)
 # Comma-separated robot error/alert codes to never notify about
 # (fnmatch patterns, e.g. "lw_hanging,rw_hanging" or "*_hanging").

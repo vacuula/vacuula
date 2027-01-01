@@ -109,6 +109,80 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(len(engine.on_state("S1", error="x_y", now=2)), 1)
 
 
+class LifecycleTest(unittest.TestCase):
+    """started / paused / resumed cleaning lifecycle events."""
+
+    def setUp(self):
+        self.engine = NotificationEngine(CFG)
+        self.engine.on_robots_snapshot(
+            {"OPS1": {"name": "Kitchen", "connected": True}}, now=0)
+
+    def test_started_paused_resumed_finished(self):
+        self.engine.on_state("OPS1", done=True, docked=True, now=1)  # baseline
+        notes = self.engine.on_state("OPS1", cleaning=True, now=2)
+        self.assertEqual([n.event for n in notes], ["started"])
+        self.assertEqual(titles(notes), ["Kitchen started cleaning"])
+        self.assertEqual(notes[0].priority, "low")
+        # Still cleaning: no repeat.
+        self.assertEqual(self.engine.on_state("OPS1", cleaning=True, now=3), [])
+        notes = self.engine.on_state("OPS1", paused=True, now=4)
+        self.assertEqual([n.event for n in notes], ["paused"])
+        self.assertEqual(titles(notes), ["Kitchen paused"])
+        self.assertEqual(self.engine.on_state("OPS1", paused=True, now=5), [])
+        notes = self.engine.on_state("OPS1", cleaning=True, now=6)
+        self.assertEqual([n.event for n in notes], ["resumed"])  # not started
+        notes = self.engine.on_state(
+            "OPS1", done=True, docking=True, charge=60, now=7)
+        self.assertEqual([n.event for n in notes], ["finished"])
+        # A new clean after finishing is a fresh started.
+        notes = self.engine.on_state("OPS1", cleaning=True, now=8)
+        self.assertEqual([n.event for n in notes], ["started"])
+
+    def test_baseline_cleaning_or_paused_is_silent(self):
+        # Server starts mid-clean: no started spam, pause still reports.
+        self.assertEqual(self.engine.on_state("OPS1", cleaning=True, now=1), [])
+        notes = self.engine.on_state("OPS1", paused=True, now=2)
+        self.assertEqual([n.event for n in notes], ["paused"])
+        # Server starts while paused: silent, resume reports.
+        engine = NotificationEngine(CFG)
+        self.assertEqual(engine.on_state("S1", paused=True, now=1), [])
+        notes = engine.on_state("S1", cleaning=True, now=2)
+        self.assertEqual([n.event for n in notes], ["resumed"])
+
+    def test_pause_then_dock_is_finished_only(self):
+        self.engine.on_state("OPS1", done=True, now=1)
+        self.engine.on_state("OPS1", cleaning=True, now=2)
+        self.engine.on_state("OPS1", paused=True, now=3)
+        notes = self.engine.on_state(
+            "OPS1", done=True, docking=True, charge=55, now=4)
+        self.assertEqual([n.event for n in notes], ["finished"])
+        # Cleaning again after that is started, not resumed.
+        notes = self.engine.on_state("OPS1", cleaning=True, now=5)
+        self.assertEqual([n.event for n in notes], ["started"])
+
+    def test_error_interruption_does_not_refire_started(self):
+        self.engine.on_state("OPS1", done=True, now=1)
+        self.engine.on_state("OPS1", cleaning=True, now=2)
+        notes = self.engine.on_state("OPS1", error="brush_stuck", now=3)
+        self.assertEqual([n.event for n in notes], ["error"])
+        # Robot recovers and cleans again in the same session: only the
+        # error-cleared push, no duplicate started.
+        notes = self.engine.on_state("OPS1", cleaning=True, now=4)
+        self.assertEqual([n.event for n in notes], ["error_cleared"])
+
+    def test_lifecycle_event_filter(self):
+        engine = NotificationEngine(NotificationConfig(
+            enabled=True, ntfy_topic="t",
+            events=frozenset({"paused", "finished"})))
+        engine.on_state("S1", done=True, now=0)
+        self.assertEqual(engine.on_state("S1", cleaning=True, now=1), [])
+        notes = engine.on_state("S1", paused=True, now=2)
+        self.assertEqual([n.event for n in notes], ["paused"])
+        self.assertEqual(engine.on_state("S1", cleaning=True, now=3), [])
+        notes = engine.on_state("S1", done=True, docking=True, now=4)
+        self.assertEqual([n.event for n in notes], ["finished"])
+
+
 class PayloadShapeTest(unittest.TestCase):
     def test_gen3(self):
         kwargs = gen3_state_kwargs({"eventId": "77", "data": {
