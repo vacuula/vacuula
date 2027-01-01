@@ -142,6 +142,21 @@ not re-alert. Events: `error`, `alert` (plus cleared), `finished` cleaning,
 opens the web app on that specific robot (`/?robot=<serial>`), which also
 works as a shareable deep link.
 
+For tap-through to work, `NOTIFICATION_CLICK_URL` must be reachable from
+the phone receiving the notification. If it points at a LAN address (e.g.
+`http://192.168.1.10:8050`), the links only open while you are on your
+local network or VPN'd into it. To open them from anywhere, expose the
+web app through an authenticated tunnel or reverse proxy — for example a
+[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+with [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/)
+in front of it, so only your account (e.g. your Google login) can reach
+it — and set `NOTIFICATION_CLICK_URL` to that public hostname
+(e.g. `https://vacuula.example.com`). The Vacuula web app/API itself has
+no authentication, so never expose it to the internet without an
+authenticating layer like Access in front of it, and only tunnel the web
+port (`VACUULA_PORT`, default 8050) — the robot ports (335/3443) must stay
+on your LAN.
+
 | Option                        | Default        | Info                                                                 |
 |-------------------------------|----------------|----------------------------------------------------------------------|
 | NTFY_TOPIC                    | *(unset)*      | ntfy topic to publish to. On ntfy.sh the topic name is the only secret, so use a long random one |
