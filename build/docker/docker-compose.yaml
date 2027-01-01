@@ -15,6 +15,21 @@ services:
     volumes:
       - vacuula-data:/server/data
     restart: unless-stopped
+    # Hardening (optional): the server already drops from root to
+    # uid/gid 10001 at startup after fixing data-volume ownership.
+    # Once the volume is owned by 10001 (after the first start with a
+    # current image), you can run fully unprivileged and read-only:
+    # user: "10001:10001"
+    # read_only: true
+    # tmpfs:
+    #   - /tmp
+    # cap_drop:
+    #   - ALL
+    # cap_add:
+    #   - NET_BIND_SERVICE # needed to bind Gen3 port 335 as non-root
+    # NOTE: do not add no-new-privileges here; it would block the
+    # cap_net_bind_service file capability the image sets on Python,
+    # and port 335 would fail to bind as the non-root user.
 
 volumes:
   vacuula-data:
