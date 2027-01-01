@@ -18,6 +18,8 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
+from vacuula_server.error_messages import describe
+
 logger = logging.getLogger(__name__)
 
 ALL_EVENTS = ("error", "alert", "finished", "offline", "online", "low_battery")
@@ -110,18 +112,30 @@ def _humanize(code: str) -> str:
     return text[:1].upper() + text[1:] if text else ""
 
 
-def _clean(value) -> str:
-    """Normalize an error/alert field; empty/placeholder values mean healthy."""
+def _clean(value, generation: str | None = None) -> str:
+    """Normalize an error/alert field to human-readable text.
+
+    Known robot codes map to the web app's English messages (see
+    error_messages.py); unknown codes fall back to a humanized form and
+    free-text values pass through untouched. Empty/placeholder values
+    mean healthy. Mapping happens before state is stored, so transition
+    comparisons and cleared/reminder messages stay consistent.
+    """
     if value is None or value is False:
         return ""
     if isinstance(value, (list, tuple)):
-        parts = [_clean(v) for v in value]
+        parts = [_clean(v, generation) for v in value]
         return ", ".join(p for p in parts if p)
     if isinstance(value, dict):
-        return _clean(value.get("code") or value.get("message") or "")
+        return _clean(value.get("code") or value.get("message") or "", generation)
     text = str(value).strip()
     if text.lower() in ("", "none", "null", "0", "ok", "false"):
         return ""
+    mapped = describe(text, generation)
+    if mapped:
+        return mapped
+    if " " in text:  # already a human sentence, not a code
+        return text
     return _humanize(text)
 
 
@@ -190,7 +204,8 @@ class NotificationEngine:
         return out
 
     # -- robot state -------------------------------------------------------
-    def on_state(self, serial: str, *, error="", alert="", cleaning=False,
+    def on_state(self, serial: str, *, error="", alert="", generation=None,
+                 cleaning=False,
                  paused=False, done=False, docking=False, charge=None,
                  docked=False, charging=False, name=None,
                  now: float | None = None) -> list[Notification]:
@@ -206,7 +221,8 @@ class NotificationEngine:
             if track.connected is None:
                 track.connected = True
 
-            for kind, current in (("error", _clean(error)), ("alert", _clean(alert))):
+            for kind, current in (("error", _clean(error, generation)),
+                                  ("alert", _clean(alert, generation))):
                 previous = getattr(track, kind)
                 sent_at = getattr(track, f"{kind}_sent_at")
                 if current and current != previous:
@@ -294,6 +310,7 @@ def gen3_state_kwargs(data: dict) -> dict | None:
     state, action = body.get("state"), body.get("action")
     details = body.get("details") or {}
     return {
+        "generation": "gen3",
         "error": body.get("error"), "alert": body.get("alert"),
         "cleaning": action in _GEN3_CLEANING_ACTIONS and state != 3,
         "paused": state == 3,
@@ -319,6 +336,7 @@ def gen4_state_kwargs(body: dict) -> dict | None:
     state, action = body.get("state"), body.get("action")
     details = body.get("details") or {}
     return {
+        "generation": "gen4",
         "error": errors, "alert": alerts,
         "cleaning": action == "cleaning" and state != "paused",
         "paused": state == "paused",

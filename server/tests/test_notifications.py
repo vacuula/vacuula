@@ -178,5 +178,65 @@ class DeliverTest(unittest.TestCase):
                          "https://vacuula.example.com/?robot=OPS1")
 
 
+class HumanReadableMessagesTest(unittest.TestCase):
+    """Robot codes render as the web app's English messages, not raw codes."""
+
+    def setUp(self):
+        self.engine = NotificationEngine(CFG)
+        self.engine.on_robots_snapshot(
+            {"OPS1": {"name": "Kitchen", "connected": True},
+             "OPS2": {"name": "Upstairs", "connected": True}}, now=0)
+        self.engine.on_state("OPS1", generation="gen3", now=1)
+        self.engine.on_state("OPS2", generation="gen4", now=1)
+
+    def test_gen4_code_maps_to_human_text_and_clears_with_same_text(self):
+        notes = self.engine.on_state(
+            "OPS2", generation="gen4", error=["lw_hanging"], now=2)
+        self.assertEqual(
+            notes[0].message,
+            "Upstairs: Left wheel off the ground \u2014 put the robot on the floor")
+        notes = self.engine.on_state("OPS2", generation="gen4", now=3)
+        self.assertEqual(titles(notes), ["Upstairs error cleared"])
+        self.assertIn("Left wheel off the ground", notes[0].message)
+
+    def test_gen3_code_maps_to_human_text(self):
+        notes = self.engine.on_state(
+            "OPS1", generation="gen3", alert="dustbin_full", now=2)
+        self.assertEqual(
+            notes[0].message,
+            "Kitchen: Empty dirt bin & filter and clean drop & wall sensors")
+
+    def test_colliding_code_uses_generation_specific_text(self):
+        # dustbin_full exists in both generations with different wording.
+        notes = self.engine.on_state(
+            "OPS2", generation="gen4", alert=["dustbin_full"], now=2)
+        self.assertEqual(notes[0].message,
+                         "Upstairs: Dust bin full \u2014 please empty it")
+
+    def test_unknown_code_falls_back_to_humanized(self):
+        notes = self.engine.on_state(
+            "OPS2", generation="gen4", error=["flux_capacitor_jammed"], now=2)
+        self.assertEqual(notes[0].message, "Upstairs: Flux capacitor jammed")
+
+    def test_free_text_and_prefixed_codes(self):
+        notes = self.engine.on_state(
+            "OPS1", generation="gen3",
+            error="Please clear my path and press start", now=2)
+        self.assertEqual(
+            notes[0].message,
+            "Kitchen: Please clear my path and press start")
+        notes = self.engine.on_state(
+            "OPS2", generation="gen4", error=["neato.gen4.RW_HANGING"], now=2)
+        self.assertEqual(
+            notes[0].message,
+            "Upstairs: Right wheel off the ground \u2014 put the robot on the floor")
+
+    def test_seams_carry_generation(self):
+        self.assertEqual(
+            gen3_state_kwargs({"data": {"state": 1}})["generation"], "gen3")
+        self.assertEqual(
+            gen4_state_kwargs({"state": "idle"})["generation"], "gen4")
+
+
 if __name__ == "__main__":
     unittest.main()
