@@ -132,5 +132,48 @@ We have made an easy to use installer to set your robot up!
 | HOST_IP      | 0.0.0.0 | What IP the Vacuula server hosts to, useful if you have multiple IP addresses                                       |
 | LOG_LEVEL    | info    | debug|info|warning|error                                                                                            |
 
+### Notifications
+
+The server can push robot alerts to [ntfy](https://ntfy.sh) and/or a generic
+webhook. Notifications are off until a channel is configured, and are
+transition-only: the state a robot is already in when the server starts does
+not re-alert. Events: `error`, `alert` (plus cleared), cleaning `started`/`paused`/
+`resumed`/`finished`, `docked`, `charged` (100% on the dock),
+`paused_reminder` (paused too long), `offline`/`online`, and `low_battery`
+while undocked. Tapping a notification
+opens the web app on that specific robot (`/?robot=<serial>`), which also
+works as a shareable deep link.
+
+For tap-through to work, `NOTIFICATION_CLICK_URL` must be reachable from
+the phone receiving the notification. If it points at a LAN address (e.g.
+`http://192.168.1.10:8050`), the links only open while you are on your
+local network or VPN'd into it. To open them from anywhere, expose the
+web app through an authenticated tunnel or reverse proxy — for example a
+[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+with [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/)
+in front of it, so only your account (e.g. your Google login) can reach
+it — and set `NOTIFICATION_CLICK_URL` to that public hostname
+(e.g. `https://vacuula.example.com`). The Vacuula web app/API itself has
+no authentication, so never expose it to the internet without an
+authenticating layer like Access in front of it, and only tunnel the web
+port (`VACUULA_PORT`, default 8050) — the robot ports (335/3443) must stay
+on your LAN.
+
+| Option                        | Default        | Info                                                                 |
+|-------------------------------|----------------|----------------------------------------------------------------------|
+| NTFY_TOPIC                    | *(unset)*      | ntfy topic to publish to. On ntfy.sh the topic name is the only secret, so use a long random one |
+| NTFY_URL                      | https://ntfy.sh | ntfy server, if you self-host one                                   |
+| NTFY_TOKEN                    | *(unset)*      | Bearer token for protected ntfy topics/servers                       |
+| NOTIFICATION_WEBHOOK_URL      | *(unset)*      | POST a JSON payload (`event`, `title`, `message`, `priority`, `serial`, `name`, `click`) to this URL |
+| NOTIFICATIONS_ENABLED         | auto           | On when a channel above is set; set `false` to force off             |
+| NOTIFICATION_CLICK_URL        | *(unset)*      | Public base URL of this web app (e.g. `https://vacuula.example.com`) for tap-through deep links |
+| NOTIFICATION_EVENTS           | all            | Comma-separated subset of `error,alert,started,paused,resumed,finished,docked,charged,paused_reminder,offline,online,low_battery` |
+| NOTIFICATION_IGNORE_CODES     | *(unset)*      | Comma-separated robot error/alert codes to never notify about, e.g. `lw_hanging,rw_hanging` for wheel-off-ground noise that doesn't stop the robot. `*` wildcards work (`*_hanging`); matching is case-insensitive |
+| NOTIFICATION_ONLY_CODES       | *(unset)*      | If set, only these error/alert codes notify (same pattern syntax; the ignore list still wins). Other event types are unaffected |
+| NOTIFICATION_OFFLINE_SECONDS  | 90             | How long a robot must be disconnected before it is reported offline  |
+| NOTIFICATION_REMIND_SECONDS   | 0              | Repeat a still-active error/alert every N seconds (0 = never)        |
+| NOTIFICATION_PAUSED_REMIND_SECONDS | 1800      | Remind when a robot stays paused this long (0 = never); repeats every NOTIFICATION_REMIND_SECONDS if set, else this interval |
+| NOTIFICATION_LOW_BATTERY_PCT  | 20             | Low-battery alert threshold while undocked                           |
+
 ### Platform architecture
 We have currently only tested and verified on `ARM 64-bit` and `x86 64-bit`. However, we want the server to support at least `ARM 32-bit` and possibly `x86 32-bit` as well. We are looking into what we can do to make sure these platforms are also supported. The main reason behind wanting to support them is that the server can run on older SBCs. 

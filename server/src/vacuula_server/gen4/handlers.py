@@ -163,6 +163,8 @@ def robot_send_request(rc: RobotConn, body: dict, slot=None):
     return request_id, None
 
 def robot_response(rc: RobotConn, data: dict):
+    from vacuula_server.notifications import get_service
+    get_service().gen4_response(rc.serial, data)
     reqId = data.get("id")
     slot = pending_requests.get(reqId)
     if slot is not None:
@@ -170,6 +172,8 @@ def robot_response(rc: RobotConn, data: dict):
 
 
 def robot_event(rc: RobotConn, data: dict):
+    from vacuula_server.notifications import get_service
+    get_service().gen4_event(rc.serial, data)
     # broadcast to all clients subscribed to this robot
     clients_subscribed = [
         c for c in client_connections

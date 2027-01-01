@@ -67,7 +67,10 @@ def broadcast(event: str, data) -> None:
 def notify_robots_changed() -> None:
     """Call after a robot connects, disconnects or is renamed."""
     try:
-        broadcast("robots", robots_snapshot())
+        snapshot = robots_snapshot()
+        broadcast("robots", snapshot)
+        from vacuula_server.notifications import get_service
+        get_service().robots_changed(snapshot)
     except Exception as e:
         logger.warning("robots event not sent: %s: %s", type(e).__name__, e)
 

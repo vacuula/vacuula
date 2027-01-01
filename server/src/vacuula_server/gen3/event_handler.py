@@ -41,6 +41,10 @@ def robot_data(serial: str, data: bytes):
 
     logger.debug("robot_data: serial=%s eventId=%s reqId=%s data=%s", serial, eventId, reqId, data)
 
+    # Notifications see every state payload, web client connected or not.
+    from vacuula_server.notifications import get_service
+    get_service().gen3_event(serial, decoded)
+
     if reqId in pending_requests:
         slot = pending_requests.get(reqId)
         result = decoded.get("result")
