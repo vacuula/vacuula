@@ -132,5 +132,28 @@ We have made an easy to use installer to set your robot up!
 | HOST_IP      | 0.0.0.0 | What IP the Vacuula server hosts to, useful if you have multiple IP addresses                                       |
 | LOG_LEVEL    | info    | debug|info|warning|error                                                                                            |
 
+### Notifications
+
+The server can push robot alerts to [ntfy](https://ntfy.sh) and/or a generic
+webhook. Notifications are off until a channel is configured, and are
+transition-only: the state a robot is already in when the server starts does
+not re-alert. Events: `error`, `alert` (plus cleared), `finished` cleaning,
+`offline`/`online`, and `low_battery` while undocked. Tapping a notification
+opens the web app on that specific robot (`/?robot=<serial>`), which also
+works as a shareable deep link.
+
+| Option                        | Default        | Info                                                                 |
+|-------------------------------|----------------|----------------------------------------------------------------------|
+| NTFY_TOPIC                    | *(unset)*      | ntfy topic to publish to. On ntfy.sh the topic name is the only secret, so use a long random one |
+| NTFY_URL                      | https://ntfy.sh | ntfy server, if you self-host one                                   |
+| NTFY_TOKEN                    | *(unset)*      | Bearer token for protected ntfy topics/servers                       |
+| NOTIFICATION_WEBHOOK_URL      | *(unset)*      | POST a JSON payload (`event`, `title`, `message`, `priority`, `serial`, `name`, `click`) to this URL |
+| NOTIFICATIONS_ENABLED         | auto           | On when a channel above is set; set `false` to force off             |
+| NOTIFICATION_CLICK_URL        | *(unset)*      | Public base URL of this web app (e.g. `https://vacuula.example.com`) for tap-through deep links |
+| NOTIFICATION_EVENTS           | all            | Comma-separated subset of `error,alert,finished,offline,online,low_battery` |
+| NOTIFICATION_OFFLINE_SECONDS  | 90             | How long a robot must be disconnected before it is reported offline  |
+| NOTIFICATION_REMIND_SECONDS   | 0              | Repeat a still-active error/alert every N seconds (0 = never)        |
+| NOTIFICATION_LOW_BATTERY_PCT  | 20             | Low-battery alert threshold while undocked                           |
+
 ### Platform architecture
 We have currently only tested and verified on `ARM 64-bit` and `x86 64-bit`. However, we want the server to support at least `ARM 32-bit` and possibly `x86 32-bit` as well. We are looking into what we can do to make sure these platforms are also supported. The main reason behind wanting to support them is that the server can run on older SBCs. 

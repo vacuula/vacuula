@@ -73,6 +73,23 @@ MDNS_ENABLED: bool = _get_bool_env("MDNS_ENABLED", True)
 HOST_IP: str = _get_str_env("HOST_IP", "0.0.0.0")
 LOG_LEVEL: str = _get_str_env("LOG_LEVEL", "INFO").upper()
 
+# Push notifications (ntfy / generic webhook). Off unless a channel is
+# configured; NOTIFICATIONS_ENABLED can force them off/on explicitly.
+NTFY_URL: str = _get_str_env("NTFY_URL", "https://ntfy.sh")
+NTFY_TOPIC: str | None = _get_str_env("NTFY_TOPIC", None)
+NTFY_TOKEN: str | None = _get_str_env("NTFY_TOKEN", None)
+NOTIFICATION_WEBHOOK_URL: str | None = _get_str_env("NOTIFICATION_WEBHOOK_URL", None)
+NOTIFICATIONS_ENABLED: bool = _get_bool_env(
+    "NOTIFICATIONS_ENABLED", bool(NTFY_TOPIC or NOTIFICATION_WEBHOOK_URL))
+# Public base URL of the web app, used for tap-through deep links
+# ({NOTIFICATION_CLICK_URL}/?robot=<serial>). Leave unset for no link.
+NOTIFICATION_CLICK_URL: str | None = _get_str_env("NOTIFICATION_CLICK_URL", None)
+# Comma-separated subset of: error,alert,finished,offline,online,low_battery
+NOTIFICATION_EVENTS: str | None = _get_str_env("NOTIFICATION_EVENTS", None)
+NOTIFICATION_REMIND_SECONDS: int = _get_int_env("NOTIFICATION_REMIND_SECONDS", 0)
+NOTIFICATION_OFFLINE_SECONDS: int = _get_int_env("NOTIFICATION_OFFLINE_SECONDS", 90)
+NOTIFICATION_LOW_BATTERY_PCT: int = _get_int_env("NOTIFICATION_LOW_BATTERY_PCT", 20)
+
 # HA Ingress stuff
 # By config.yaml default for this value will be true, but others not running via HA App it never even has to pass this check
 # SUPERVISOR_TOKEN is injected, should not be set by user

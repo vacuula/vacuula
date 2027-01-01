@@ -12,6 +12,10 @@ services:
       # - TZ=Etc/UTC # uncomment and change only if Vacuula cannot detect your timezone automatically
       # - HOST_IP= # uncomment and change only if Vacuula cannot detect your host IP automatically
       # - LOG_LEVEL=info # debug, info, warning, error
+      # Notifications (off until a channel is set; see README):
+      # - NTFY_TOPIC=CHANGE_ME-to-a-long-random-topic
+      # - NOTIFICATION_CLICK_URL=https://vacuula.example.com
+      # - NOTIFICATION_EVENTS=error,alert,finished,offline,online,low_battery
     volumes:
       - vacuula-data:/server/data
     restart: unless-stopped

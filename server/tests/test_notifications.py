@@ -1,0 +1,182 @@
+"""Unit tests for native notifications. Stdlib only:
+
+    python3 -m unittest discover -s server/tests -v
+"""
+import json
+import sys
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from vacuula_server.notifications import (
+    Notification,
+    NotificationConfig,
+    NotificationEngine,
+    deliver,
+    gen3_state_kwargs,
+    gen4_state_kwargs,
+)
+
+CFG = NotificationConfig(
+    enabled=True, ntfy_topic="test-topic",
+    click_url="https://vacuula.example.com",
+    remind_seconds=3600, offline_seconds=90, low_battery_pct=20,
+)
+
+
+def titles(notes):
+    return [n.title for n in notes]
+
+
+class EngineTest(unittest.TestCase):
+    def setUp(self):
+        self.engine = NotificationEngine(CFG)
+        self.engine.on_robots_snapshot(
+            {"OPS1": {"name": "Kitchen", "connected": True},
+             "OPS2": {"name": "Upstairs", "connected": True}}, now=0)
+
+    def test_first_state_baselines_silently(self):
+        notes = self.engine.on_state("OPS1", error="brush_stuck", now=1)
+        self.assertEqual(notes, [])
+        # Same error again: still no spam. New error: notified.
+        self.assertEqual(self.engine.on_state("OPS1", error="brush_stuck", now=2), [])
+        notes = self.engine.on_state("OPS1", error="dustbin_missing", now=3)
+        self.assertEqual(titles(notes), ["Kitchen error"])
+        self.assertEqual(notes[0].message, "Kitchen: Dustbin missing")
+        self.assertEqual(notes[0].priority, "high")
+
+    def test_alert_and_cleared(self):
+        self.engine.on_state("OPS1", now=1)
+        notes = self.engine.on_state("OPS1", alert="dustbin_full", now=2)
+        self.assertEqual(titles(notes), ["Kitchen alert"])
+        notes = self.engine.on_state("OPS1", now=3)
+        self.assertEqual(titles(notes), ["Kitchen alert cleared"])
+        self.assertEqual(notes[0].event, "alert_cleared")
+
+    def test_finished_after_pause(self):
+        self.engine.on_state("OPS1", cleaning=True, charge=80, now=1)
+        self.engine.on_state("OPS1", paused=True, charge=70, now=2)
+        notes = self.engine.on_state("OPS1", done=True, docking=True, charge=54, now=3)
+        self.assertEqual(titles(notes), ["Kitchen finished cleaning"])
+        self.assertIn("docking. Battery 54%.", notes[0].message)
+        # Idle again without cleaning: nothing.
+        self.assertEqual(self.engine.on_state("OPS1", done=True, now=4), [])
+
+    def test_low_battery_only_undocked(self):
+        self.engine.on_state("OPS1", charge=50, now=1)
+        notes = self.engine.on_state("OPS1", charge=15, now=2)
+        self.assertEqual(titles(notes), ["Kitchen battery low"])
+        self.assertEqual(self.engine.on_state("OPS1", charge=14, now=3), [])
+        self.engine.on_state("OPS1", charge=90, docked=True, charging=True, now=4)
+        self.assertEqual(
+            self.engine.on_state("OPS1", charge=10, docked=True, now=5), [])
+
+    def test_offline_debounce_and_online(self):
+        snap = {"OPS1": {"name": "Kitchen", "connected": False},
+                "OPS2": {"name": "Upstairs", "connected": True}}
+        self.assertEqual(self.engine.on_robots_snapshot(snap, now=10), [])
+        self.assertEqual(self.engine.tick(now=50), [])  # inside debounce
+        notes = self.engine.tick(now=101)
+        self.assertEqual(titles(notes), ["Kitchen is offline"])
+        self.assertEqual(self.engine.tick(now=200), [])  # not repeated
+        snap["OPS1"]["connected"] = True
+        notes = self.engine.on_robots_snapshot(snap, now=210)
+        self.assertEqual(titles(notes), ["Kitchen is back online"])
+
+    def test_reconnect_inside_debounce_is_silent(self):
+        snap = {"OPS2": {"name": "Upstairs", "connected": False}}
+        self.engine.on_robots_snapshot(snap, now=10)
+        snap["OPS2"]["connected"] = True
+        self.assertEqual(self.engine.on_robots_snapshot(snap, now=20), [])
+        self.assertEqual(self.engine.tick(now=500), [])
+
+    def test_reminder(self):
+        self.engine.on_state("OPS1", now=0)
+        self.engine.on_state("OPS1", error="brush_stuck", now=10)
+        self.assertEqual(self.engine.tick(now=100), [])
+        notes = self.engine.tick(now=10 + 3600)
+        self.assertEqual(titles(notes), ["Kitchen error (still active)"])
+
+    def test_event_filter(self):
+        engine = NotificationEngine(NotificationConfig(
+            enabled=True, ntfy_topic="t", events=frozenset({"error"})))
+        engine.on_state("S1", now=0)
+        self.assertEqual(engine.on_state("S1", alert="dustbin_full", now=1), [])
+        self.assertEqual(len(engine.on_state("S1", error="x_y", now=2)), 1)
+
+
+class PayloadShapeTest(unittest.TestCase):
+    def test_gen3(self):
+        kwargs = gen3_state_kwargs({"eventId": "77", "data": {
+            "state": 2, "action": 1, "error": None, "alert": "dustbin_full",
+            "details": {"charge": 54, "isDocked": False, "isCharging": False}}})
+        self.assertTrue(kwargs["cleaning"])
+        self.assertEqual(kwargs["alert"], "dustbin_full")
+        self.assertEqual(kwargs["charge"], 54)
+        self.assertIsNone(gen3_state_kwargs({"eventId": "1", "data": {}}))
+
+    def test_gen4(self):
+        kwargs = gen4_state_kwargs({
+            "state": "busy", "action": "cleaning",
+            "errors": [{"code": "lw_hanging", "severity": "error"},
+                       {"code": "dustbin_full", "severity": "warning"}],
+            "details": {"charge": 40, "is_docked": False, "is_charging": False}})
+        self.assertEqual(kwargs["error"], ["lw_hanging"])
+        self.assertEqual(kwargs["alert"], ["dustbin_full"])
+        self.assertTrue(kwargs["cleaning"])
+        self.assertIsNone(gen4_state_kwargs({"nope": 1}))
+
+
+class DeliverTest(unittest.TestCase):
+    def test_click_url_deep_link(self):
+        self.assertEqual(CFG.click_for("OPS 1"),
+                         "https://vacuula.example.com/?robot=OPS%201")
+        self.assertEqual(CFG.click_for(None), "https://vacuula.example.com")
+        self.assertIsNone(NotificationConfig().click_for("OPS1"))
+
+    def test_ntfy_and_webhook_payloads(self):
+        received = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                received.append((self.path, dict(self.headers), body))
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        cfg = NotificationConfig(
+            enabled=True, ntfy_url=base, ntfy_topic="test-topic",
+            ntfy_token="sekret", webhook_url=f"{base}/hook",
+            click_url="https://vacuula.example.com")
+        deliver(cfg, Notification(
+            "error", "Kitchen error", "Kitchen: Brush stuck",
+            priority="high", tags="rotating_light",
+            serial="OPS1", name="Kitchen"))
+        server.shutdown()
+
+        (ntfy_path, ntfy_headers, ntfy_body), (_hook_path, _, hook_body) = received
+        self.assertEqual(ntfy_path, "/test-topic")
+        self.assertEqual(ntfy_headers["Title"], "Kitchen error")
+        self.assertEqual(ntfy_headers["Priority"], "high")
+        self.assertEqual(ntfy_headers["Click"],
+                         "https://vacuula.example.com/?robot=OPS1")
+        self.assertEqual(ntfy_headers["Authorization"], "Bearer sekret")
+        self.assertEqual(ntfy_body, b"Kitchen: Brush stuck")
+        payload = json.loads(hook_body)
+        self.assertEqual(payload["event"], "error")
+        self.assertEqual(payload["serial"], "OPS1")
+        self.assertEqual(payload["click"],
+                         "https://vacuula.example.com/?robot=OPS1")
+
+
+if __name__ == "__main__":
+    unittest.main()

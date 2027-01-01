@@ -37,6 +37,8 @@ def main():
 
     check_db_is_up_to_date()
     ensure_ssl_certificate()
+    from vacuula_server.notifications import start_notifications
+    start_notifications()
     if GEN3_ENABLED:
         threading.Thread(target=vacuula_server.gen3.init.start, daemon=True).start()
     if GEN4_ENABLED:

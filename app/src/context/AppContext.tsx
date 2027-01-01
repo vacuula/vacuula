@@ -130,6 +130,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const target = robots?.[serial]
         if (!robots || !target || !target.connected) return
         localStorage.setItem('vacuula.selectedRobot', serial)
+        // Keep the URL shareable / deep-linkable: /?robot=<serial>
+        const url = new URL(window.location.href)
+        url.searchParams.set('robot', serial)
+        window.history.replaceState(null, '', url)
         connectToRobot(robots, serial, target.type, target.name)
     }
 
@@ -161,14 +165,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
         persistentMapsLoader.request(robot.serial).catch(err => console.error('Failed to fetch floorplans', err))
     }, [robot?.serial, robot?.type])
 
+    // Pick which robot to open: ?robot=<serial> deep link first, then the
+    // last selected robot, then the first online one.
+    const pickRobot = (data: QuickRobotInfo) => {
+        const entries = Object.entries(data)
+        const linked = new URLSearchParams(window.location.search).get('robot')
+        const last = localStorage.getItem('vacuula.selectedRobot')
+        const picked = entries.find(([s, info]) => s === linked && info.connected)
+            ?? entries.find(([s, info]) => s === last && info.connected)
+            ?? entries.find(([, info]) => info.connected)
+        if (picked) {
+            localStorage.setItem('vacuula.selectedRobot', picked[0])
+            connectToRobot(data, picked[0], picked[1].type, picked[1].name)
+        }
+    }
+
     // get robots, connect to one of them, then subscribe to updates
     useEffect(() => {
         Http.getRobots().then((res) => {
             setRobots(res.data)
-            const last = localStorage.getItem('vacuula.selectedRobot')
-            const entries = Object.entries(res.data)
-            const firstOnline = entries.find(([s, info]) => s === last && info.connected) ?? entries.find(([, info]) => info.connected)
-            if (firstOnline) connectToRobot(res.data, firstOnline[0], firstOnline[1].type, firstOnline[1].name)
+            pickRobot(res.data)
         });
 
         const events = new EventSource(`${BASE_PATH}/api/events`);
@@ -178,10 +194,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
             // only auto select a robot if one is already not selected
             if (robot) return;
-            const last = localStorage.getItem('vacuula.selectedRobot')
-            const entries = Object.entries(data)
-            const firstOnline = entries.find(([s, info]) => s === last && info.connected) ?? entries.find(([, info]) => info.connected)
-            if (firstOnline) connectToRobot(data, firstOnline[0], firstOnline[1].type, firstOnline[1].name)
+            pickRobot(data)
         })
         events.onerror = (err) => console.error('events stream error:', err)
         return () => events.close()
