@@ -183,6 +183,102 @@ class LifecycleTest(unittest.TestCase):
         self.assertEqual([n.event for n in notes], ["finished"])
 
 
+class DockedChargedTest(unittest.TestCase):
+    def setUp(self):
+        self.engine = NotificationEngine(CFG)
+        self.engine.on_robots_snapshot(
+            {"OPS1": {"name": "Kitchen", "connected": True}}, now=0)
+
+    def test_finished_then_docked_then_charged(self):
+        self.engine.on_state("OPS1", cleaning=True, charge=40, now=1)
+        notes = self.engine.on_state(
+            "OPS1", done=True, docking=True, charge=38, now=2)
+        self.assertEqual([n.event for n in notes], ["finished"])
+        notes = self.engine.on_state(
+            "OPS1", done=True, docked=True, charging=True, charge=38, now=3)
+        self.assertEqual([n.event for n in notes], ["docked"])
+        self.assertEqual(titles(notes), ["Kitchen docked"])
+        # Still docked: no repeat. Charging to 100: charged once.
+        self.assertEqual(self.engine.on_state(
+            "OPS1", docked=True, charging=True, charge=80, now=4), [])
+        notes = self.engine.on_state(
+            "OPS1", docked=True, charging=True, charge=100, now=5)
+        self.assertEqual([n.event for n in notes], ["charged"])
+        self.assertEqual(self.engine.on_state(
+            "OPS1", docked=True, charging=True, charge=100, now=6), [])
+        # 99 does not re-arm (no flap); dropping below 99 does.
+        self.engine.on_state("OPS1", docked=True, charging=True, charge=99, now=7)
+        self.assertEqual(self.engine.on_state(
+            "OPS1", docked=True, charging=True, charge=100, now=8), [])
+        self.engine.on_state("OPS1", cleaning=True, charge=90, now=9)
+        notes = self.engine.on_state(
+            "OPS1", done=True, docked=True, charging=True, charge=100, now=10)
+        self.assertIn("charged", [n.event for n in notes])
+
+    def test_baseline_docked_full_is_silent(self):
+        self.assertEqual(self.engine.on_state(
+            "OPS1", done=True, docked=True, charging=True, charge=100, now=1), [])
+        self.assertEqual(self.engine.on_state(
+            "OPS1", done=True, docked=True, charging=True, charge=100, now=2), [])
+        # Undock and redock reports docked again.
+        self.engine.on_state("OPS1", cleaning=True, charge=95, now=3)
+        notes = self.engine.on_state(
+            "OPS1", done=True, docked=True, charging=True, charge=95, now=4)
+        self.assertIn("docked", [n.event for n in notes])
+
+
+class PausedReminderTest(unittest.TestCase):
+    def make_engine(self, **overrides):
+        cfg = NotificationConfig(
+            enabled=True, ntfy_topic="t",
+            **{"paused_remind_seconds": 1800, **overrides})
+        engine = NotificationEngine(cfg)
+        engine.on_robots_snapshot(
+            {"OPS1": {"name": "Kitchen", "connected": True}}, now=0)
+        engine.on_state("OPS1", done=True, now=0)
+        engine.on_state("OPS1", cleaning=True, now=10)
+        engine.on_state("OPS1", paused=True, now=100)
+        return engine
+
+    def test_reminder_after_interval_and_repeats(self):
+        engine = self.make_engine()
+        self.assertEqual(engine.tick(now=100 + 1799), [])
+        notes = engine.tick(now=100 + 1800)
+        self.assertEqual([n.event for n in notes], ["paused_reminder"])
+        self.assertEqual(titles(notes), ["Kitchen still paused"])
+        self.assertIn("30 minutes", notes[0].message)
+        self.assertEqual(engine.tick(now=100 + 1800 + 60), [])
+        notes = engine.tick(now=100 + 3600)  # repeats every interval
+        self.assertEqual([n.event for n in notes], ["paused_reminder"])
+        self.assertIn("60 minutes", notes[0].message)
+
+    def test_resume_resets_reminder(self):
+        engine = self.make_engine()
+        engine.on_state("OPS1", cleaning=True, now=1000)  # resumed
+        self.assertEqual(engine.tick(now=1000 + 7200), [])
+        engine.on_state("OPS1", paused=True, now=9000)
+        self.assertEqual(engine.tick(now=9000 + 1799), [])
+        notes = engine.tick(now=9000 + 1800)
+        self.assertEqual([n.event for n in notes], ["paused_reminder"])
+
+    def test_disabled_and_filtered(self):
+        engine = self.make_engine(paused_remind_seconds=0)
+        self.assertEqual(engine.tick(now=100 + 7200), [])
+        engine = NotificationEngine(NotificationConfig(
+            enabled=True, ntfy_topic="t", paused_remind_seconds=60,
+            events=frozenset({"paused"})))
+        engine.on_state("S1", cleaning=True, now=0)
+        engine.on_state("S1", paused=True, now=10)
+        self.assertEqual(engine.tick(now=10 + 3600), [])
+
+    def test_repeat_uses_remind_seconds_when_set(self):
+        engine = self.make_engine(remind_seconds=600)
+        notes = engine.tick(now=100 + 1800)  # first at paused interval
+        self.assertEqual([n.event for n in notes], ["paused_reminder"])
+        notes = engine.tick(now=100 + 1800 + 600)  # repeat at remind interval
+        self.assertEqual([n.event for n in notes], ["paused_reminder"])
+
+
 class PayloadShapeTest(unittest.TestCase):
     def test_gen3(self):
         kwargs = gen3_state_kwargs({"eventId": "77", "data": {

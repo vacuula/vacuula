@@ -24,6 +24,7 @@ from vacuula_server.error_messages import describe
 logger = logging.getLogger(__name__)
 
 ALL_EVENTS = ("error", "alert", "started", "paused", "resumed", "finished",
+              "docked", "charged", "paused_reminder",
               "offline", "online", "low_battery")
 
 # Gen3 (numeric state/action, see app/src/types/neato/gen3/state.ts)
@@ -45,6 +46,7 @@ class NotificationConfig:
     ignore_codes: tuple = ()
     only_codes: tuple = ()
     remind_seconds: int = 0  # 0 = never repeat a still-active error/alert
+    paused_remind_seconds: int = 1800  # paused this long -> reminder; 0 = off
     offline_seconds: int = 90  # debounce before reporting a robot offline
     low_battery_pct: int = 20
     http_timeout: float = 10.0
@@ -73,6 +75,8 @@ class NotificationConfig:
             ignore_codes=parse_code_patterns(env.NOTIFICATION_IGNORE_CODES),
             only_codes=parse_code_patterns(env.NOTIFICATION_ONLY_CODES),
             remind_seconds=max(0, env.NOTIFICATION_REMIND_SECONDS),
+            paused_remind_seconds=max(
+                0, env.NOTIFICATION_PAUSED_REMIND_SECONDS),
             offline_seconds=max(0, env.NOTIFICATION_OFFLINE_SECONDS),
             low_battery_pct=env.NOTIFICATION_LOW_BATTERY_PCT,
         )
@@ -113,6 +117,10 @@ class _RobotTrack:
     alert_sent_at: float = 0.0
     was_cleaning: bool = False  # a cleaning session is in progress
     paused_now: bool = False
+    paused_since: float | None = None
+    paused_reminded_at: float = 0.0
+    docked_now: bool = False
+    charged_reported: bool = False
     low_battery_reported: bool = False
 
 
@@ -314,7 +322,38 @@ class NotificationEngine:
                         serial=serial, name=display))
             if cleaning or paused:
                 track.was_cleaning = True
+            if paused and not track.paused_now:
+                track.paused_since = now
+                track.paused_reminded_at = 0.0
+            elif not paused:
+                track.paused_since = None
+                track.paused_reminded_at = 0.0
             track.paused_now = bool(paused)
+
+            # Docked is its own confirmation, distinct from finished
+            # (which fires when docking starts / the robot goes idle):
+            # finished, then docked seconds later, is two pushes by
+            # design; either can be filtered out via NOTIFICATION_EVENTS.
+            if docked and not track.docked_now and not first \
+                    and "docked" in self.config.events:
+                out.append(Notification(
+                    "docked", f"{display} docked",
+                    f"{display} is back on its dock.",
+                    priority="low", tags="house", serial=serial, name=display))
+            track.docked_now = bool(docked)
+
+            if isinstance(charge, (int, float)):
+                if charge < 99:
+                    track.charged_reported = False
+                elif (charge >= 100 and (docked or charging)
+                        and not track.charged_reported):
+                    if not first and "charged" in self.config.events:
+                        out.append(Notification(
+                            "charged", f"{display} fully charged",
+                            f"{display} is fully charged (100%).",
+                            priority="low", tags="electric_plug",
+                            serial=serial, name=display))
+                    track.charged_reported = True
             if done and track.was_cleaning and not first and "finished" in self.config.events:
                 battery = f" Battery {charge:.0f}%." if isinstance(charge, (int, float)) else ""
                 out.append(Notification(
@@ -343,6 +382,29 @@ class NotificationEngine:
         now = time.time() if now is None else now
         with self._lock:
             out = self._offline_due(now)
+            if self.config.paused_remind_seconds and \
+                    "paused_reminder" in self.config.events:
+                # First reminder after paused_remind_seconds paused;
+                # repeats every remind_seconds if set, else every
+                # paused_remind_seconds. Cleared by resume/dock/finish
+                # (anything that leaves the paused state).
+                repeat = (self.config.remind_seconds
+                          or self.config.paused_remind_seconds)
+                for serial, track in self._robots.items():
+                    if track.paused_since is None:
+                        continue
+                    last = track.paused_reminded_at or track.paused_since
+                    interval = (self.config.paused_remind_seconds
+                                if not track.paused_reminded_at else repeat)
+                    if now - last >= interval:
+                        display = self._name(serial, track)
+                        minutes = int((now - track.paused_since) // 60)
+                        out.append(Notification(
+                            "paused_reminder",
+                            f"{display} still paused",
+                            f"{display} has been paused for {minutes} minutes.",
+                            tags="pause_button", serial=serial, name=display))
+                        track.paused_reminded_at = now
             if self.config.remind_seconds:
                 for serial, track in self._robots.items():
                     if not track.seen_state:
