@@ -27,6 +27,9 @@ Currently all robots require internet to reach `pool.ntp.org` to set the time co
 > [!NOTE]
 > Gen3 robots have an firmware bound internet check to `8.8.8.8` (Google DNS). Sadly, this is not easy to disable in the firmware (we are looking into what we can do that way), however you can bypass it by rewriting 8.8.8.8 requests to your own DNS for the ip of the robot (advanced users)
 
+## Homey app (community, unofficial)
+Prefer Homey over Home Assistant? There's an unofficial native Homey app (SDK v3) that talks directly to a Vacuula server — synced robot state, dedicated start/pause/stop/return-to-base/locate buttons, Flow cards, and selective per-user push notifications. Not affiliated with this project, not on the Homey App Store: [erpacks2020/com.vacuula.neato](https://github.com/erpacks2020/com.vacuula.neato).
+
 ## Install as an App in Home Assistant
 [Home Assistant guide on "Installning a third-party app repository"](https://www.home-assistant.io/common-tasks/os/#installing-a-third-party-app-repository)
 
