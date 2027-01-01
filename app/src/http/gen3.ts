@@ -9,15 +9,15 @@ import { CleaningCategory, CleaningMode, CleaningNavigationMode, type GetRobotSt
 
 
 function getLocalStats(serial: string) {
-    return Http.sendCmd(serial, { cmd: "getLocalStats" })
+    return Http.sendCmd(serial, { cmd: "getLocalStats" }, { skipLoader: true })
 }
 
 function getRobotState(serial: string) {
-    return Http.sendCmd<GetRobotStateResponse>(serial, { cmd: "getRobotState" })
+    return Http.sendCmd<GetRobotStateResponse>(serial, { cmd: "getRobotState" }, { skipLoader: true })
 }
 
 function getGeneralInfo(serial: string) {
-    return Http.sendCmd<Neato.Gen3.GetGeneralInfoResponse>(serial, { cmd: "getGeneralInfo" })
+    return Http.sendCmd<Neato.Gen3.GetGeneralInfoResponse>(serial, { cmd: "getGeneralInfo" }, { skipLoader: true })
 }
 
 function getRobotInfo() {
@@ -43,7 +43,7 @@ function uploadLogs(serial: string) {
 }
 
 function getLogsUploadState(serial: string) {
-    return Http.sendCmd(serial, { cmd: "getLogsUploadState" })
+    return Http.sendCmd(serial, { cmd: "getLogsUploadState" }, { skipLoader: true })
 }
 
 
@@ -117,7 +117,7 @@ function startCleaningZones(serial: string, zoneIds: string[], mode: CleaningMod
 
 
 function getPreferences(serial: string) {
-    return Http.sendCmd<GetPreferencesResponse>(serial, { cmd: "getPreferences" })
+    return Http.sendCmd<GetPreferencesResponse>(serial, { cmd: "getPreferences" }, { skipLoader: true })
 }
 
 function setPreferences(serial: string, preferences: Preferences) {
@@ -130,7 +130,7 @@ function startPersistentMapExploration(serial: string) {
 }
 
 function getMapBoundaries(serial: string, mapId: string) {
-    return Http.sendCmd<GetMapBoundariesResponse>(serial, { cmd: "getMapBoundaries", params: { mapId } })
+    return Http.sendCmd<GetMapBoundariesResponse>(serial, { cmd: "getMapBoundaries", params: { mapId } }, { skipLoader: true })
 }
 
 
@@ -139,7 +139,7 @@ function setMapBoundaries(serial: string, mapId: string, boundaries: (NoGoLine |
 }
 
 function getSchedule(serial: string) {
-    return Http.sendCmd<GetScheduleResponse>(serial, { cmd: "getSchedule" })
+    return Http.sendCmd<GetScheduleResponse>(serial, { cmd: "getSchedule" }, { skipLoader: true })
 }
 
 function setSchedule(serial: string, events: ScheduleEvent[]) {

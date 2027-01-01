@@ -6,7 +6,7 @@ import type { RobotBaseResponse } from "../types/neato/gen3"
 function getRobotState(serial: string) {
     return Http.sendCmd<Neato.Gen4.GetRobotStateResponse>(serial, {
         ability: "state.show",
-    })
+    }, { skipLoader: true })
 }
 
 function findMe(serial: string) {
@@ -18,7 +18,7 @@ function findMe(serial: string) {
 function getSchedule(serial: string) {
     return Http.sendCmd<Neato.Gen4.GetRobotScheduleResponse>(serial, {
         ability: "scheduling.show",
-    })
+    }, { skipLoader: true })
 }
 
 function sendToBase(serial: string) {
@@ -63,7 +63,7 @@ function resumeCleaning(serial: string) {
 function getSettings<Op extends Neato.Gen4.SettingsGetOperation>(serial: string, settings: Neato.Gen4.RobotSettingsGet<Op>) {
     return Http.sendCmd<Neato.Gen4.BaseResponse<Neato.Gen4.SettingsMap[Op]>>(serial, {
         ability: settings.operation,
-    })
+    }, { skipLoader: true })
 }
 
 function setSettings<Op extends Neato.Gen4.SettingsSetOperation>(serial: string, settings: Neato.Gen4.RobotSettingsSet<Op>) {
@@ -107,7 +107,7 @@ function startCleaning(serial: string, mode: Neato.Gen4.CleaningMode, navigation
 function cleaningInfo(serial: string) {
     return Http.sendCmd<RobotBaseResponse<Neato.Gen4.Cleaning>>(serial, {
         ability: "cleaning.show",
-    })
+    }, { skipLoader: true })
 }
 
 

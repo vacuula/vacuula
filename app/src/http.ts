@@ -31,6 +31,8 @@ export type LoadingState = { isLoading: boolean; message?: string };
 
 let loadingStateCallback: ((state: LoadingState) => void) | null = null;
 let pendingRequests = 0;
+let loaderVisible = false;
+let showTimer: ReturnType<typeof setTimeout> | null = null;
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
 
 const startLoading = () => {
@@ -39,19 +41,35 @@ const startLoading = () => {
     clearTimeout(hideTimer);
     hideTimer = null;
   }
-  if (pendingRequests === 1) {
-    loadingStateCallback?.({ isLoading: true, message: i18n.t('common.sendingCommand') });
+  // Delay showing the loader so fast requests never flash it; only
+  // requests still in flight after the delay (real robot round-trips)
+  // surface the notice.
+  if (!loaderVisible && !showTimer) {
+    showTimer = setTimeout(() => {
+      showTimer = null;
+      if (pendingRequests > 0) {
+        loaderVisible = true;
+        loadingStateCallback?.({ isLoading: true, message: i18n.t('common.sendingCommand') });
+      }
+    }, 300);
   }
 };
 
 const stopLoading = () => {
   pendingRequests = Math.max(0, pendingRequests - 1);
   if (pendingRequests === 0) {
-    // small delay avoids flicker when requests fire back to back
-    hideTimer = setTimeout(() => {
-      hideTimer = null;
-      loadingStateCallback?.({ isLoading: false });
-    }, 150);
+    if (showTimer) {
+      clearTimeout(showTimer);
+      showTimer = null;
+    }
+    if (loaderVisible) {
+      // small delay avoids flicker when requests fire back to back
+      hideTimer = setTimeout(() => {
+        hideTimer = null;
+        loaderVisible = false;
+        loadingStateCallback?.({ isLoading: false });
+      }, 150);
+    }
   }
 };
 
@@ -73,16 +91,16 @@ instance.interceptors.response.use(
 );
 
 export class Http {
-  static sendCmd<T>(robotSerial: string, cmd: object) {
-    return instance.post<T>(`/robot/${robotSerial}/command`, JSON.stringify(cmd));
+  static sendCmd<T>(robotSerial: string, cmd: object, opts?: { skipLoader?: boolean }) {
+    return instance.post<T>(`/robot/${robotSerial}/command`, JSON.stringify(cmd), opts);
   }
 
   static getPersistentMaps(serial: string) {
-    return instance.get<Neato.Gen3.PersistentMap[] | Neato.Gen4.Floorplan[]>(`/robot/${serial}/maps`)
+    return instance.get<Neato.Gen3.PersistentMap[] | Neato.Gen4.Floorplan[]>(`/robot/${serial}/maps`, { skipLoader: true })
   }
 
   static getPersistentMap(serial: string, mapId: string) {
-    return instance.get<VacuulaMapData>(`/robot/${serial}/maps/${mapId}`)
+    return instance.get<VacuulaMapData>(`/robot/${serial}/maps/${mapId}`, { skipLoader: true })
   }
 
   static postUseMapAsFloorPlan(serial: string, mapId: string) {
@@ -102,7 +120,7 @@ export class Http {
   }
 
   static getBoundaries(serial: string, mapId: string) {
-    return instance.get(`/robot/${serial}/maps/${mapId}/boundaries`)
+    return instance.get(`/robot/${serial}/maps/${mapId}/boundaries`, { skipLoader: true })
   }
 
   static promoteFloorplan(serial: string, mapId: string) {
@@ -110,11 +128,11 @@ export class Http {
   }
 
   static getCleanings(serial: string) {
-    return instance.get(`/robot/${serial}/runs`)
+    return instance.get(`/robot/${serial}/runs`, { skipLoader: true })
   }
 
   static getCleaning(serial: string, runId: string) {
-    return instance.get(`/robot/${serial}/run/${runId}`)
+    return instance.get(`/robot/${serial}/run/${runId}`, { skipLoader: true })
   }
 
   static deleteFloorplan(serial: string, mapId: string) {
@@ -127,16 +145,16 @@ export class Http {
   }
 
   static getRobots() {
-    return instance.get<QuickRobotInfo>('/robots');
+    return instance.get<QuickRobotInfo>('/robots', { skipLoader: true });
   }
 
   /** Server facts the UI needs: the IANA timezone it runs in and its current UTC offset. */
   static getServerInfo() {
-    return instance.get<ServerInfo>('/server');
+    return instance.get<ServerInfo>('/server', { skipLoader: true });
   }
 
   static getVacuulaCert() {
-    return instance.get('/cert');
+    return instance.get('/cert', { skipLoader: true });
   }
 
   static updateRobot(serial: string, data: { name: string }) {
