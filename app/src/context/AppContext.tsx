@@ -59,6 +59,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [hasOutdatedRobot, setHasOutdatedRobot] = useState(false)
     const [serverInfo, setServerInfo] = useState<ServerInfo>()
     const [serverInfoError, setServerInfoError] = useState(false)
+    // When connectToRobot last fetched a robot's state, so the SSE
+    // onopen handler can skip its duplicate fetch right after a switch
+    // (it still refetches on later reconnects).
+    const stateFetchedAt = useRef<{ serial: string, at: number } | null>(null)
 
     useEffect(() => {
         Http.setLoadingStateCallback(setLoadingState)
@@ -87,6 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const getGen3State = (serial: string, name: string) => {
         GEN3_COMMANDS.getRobotState(serial).then((res) => {
+                stateFetchedAt.current = { serial, at: Date.now() }
                 setRobot({
                     type: RobotType.NeatoGen3,
                     serial,
@@ -111,6 +116,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 const body = res.data.body
                 const label_serial = robotsInfo[serial]?.label_serial
                 if (!label_serial) return; // TODO? error?
+                stateFetchedAt.current = { serial, at: Date.now() }
                 setRobot({
                     type: RobotType.NeatoGen4,
                     serial,
@@ -196,6 +202,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         events.onopen = () => {
             if (!robots) return;
+            // connectToRobot just fetched this robot's state; don't fetch
+            // it again. Reconnects after this window still refetch.
+            const fetched = stateFetchedAt.current
+            if (fetched?.serial === robot.serial && Date.now() - fetched.at < 10_000) return;
             if (robot.type === RobotType.NeatoGen3) {
                 GEN3_COMMANDS.getRobotState(robot.serial).then((res) => {
                     setRobot(cur => cur ? {
