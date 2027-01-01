@@ -86,6 +86,13 @@ NOTIFICATIONS_ENABLED: bool = _get_bool_env(
 NOTIFICATION_CLICK_URL: str | None = _get_str_env("NOTIFICATION_CLICK_URL", None)
 # Comma-separated subset of: error,alert,finished,offline,online,low_battery
 NOTIFICATION_EVENTS: str | None = _get_str_env("NOTIFICATION_EVENTS", None)
+# Comma-separated robot error/alert codes to never notify about
+# (fnmatch patterns, e.g. "lw_hanging,rw_hanging" or "*_hanging").
+NOTIFICATION_IGNORE_CODES: str | None = _get_str_env(
+    "NOTIFICATION_IGNORE_CODES", None)
+# If set, only these error/alert codes notify (ignore list still wins).
+NOTIFICATION_ONLY_CODES: str | None = _get_str_env(
+    "NOTIFICATION_ONLY_CODES", None)
 NOTIFICATION_REMIND_SECONDS: int = _get_int_env("NOTIFICATION_REMIND_SECONDS", 0)
 NOTIFICATION_OFFLINE_SECONDS: int = _get_int_env("NOTIFICATION_OFFLINE_SECONDS", 90)
 NOTIFICATION_LOW_BATTERY_PCT: int = _get_int_env("NOTIFICATION_LOW_BATTERY_PCT", 20)

@@ -18,6 +18,7 @@ from vacuula_server.notifications import (
     deliver,
     gen3_state_kwargs,
     gen4_state_kwargs,
+    parse_code_patterns,
 )
 
 CFG = NotificationConfig(
@@ -236,6 +237,76 @@ class HumanReadableMessagesTest(unittest.TestCase):
             gen3_state_kwargs({"data": {"state": 1}})["generation"], "gen3")
         self.assertEqual(
             gen4_state_kwargs({"state": "idle"})["generation"], "gen4")
+
+
+class CodeFilterTest(unittest.TestCase):
+    """NOTIFICATION_IGNORE_CODES / NOTIFICATION_ONLY_CODES per-code filters."""
+
+    def make_engine(self, **overrides):
+        cfg = NotificationConfig(
+            enabled=True, ntfy_topic="t", remind_seconds=3600, **overrides)
+        engine = NotificationEngine(cfg)
+        engine.on_robots_snapshot(
+            {"OPS2": {"name": "Upstairs", "connected": True}}, now=0)
+        engine.on_state("OPS2", generation="gen4", now=1)  # baseline
+        return engine
+
+    def test_ignored_code_no_push_no_cleared_no_reminder(self):
+        engine = self.make_engine(ignore_codes=("lw_hanging", "rw_hanging"))
+        self.assertEqual(engine.on_state(
+            "OPS2", generation="gen4", error=["lw_hanging"], now=2), [])
+        self.assertEqual(engine.tick(now=2 + 7200), [])  # no reminder
+        self.assertEqual(engine.on_state(
+            "OPS2", generation="gen4", now=8000), [])  # no cleared
+
+    def test_non_ignored_still_pushes_and_list_is_filtered_per_code(self):
+        engine = self.make_engine(ignore_codes=("*_hanging",))
+        notes = engine.on_state(
+            "OPS2", generation="gen4",
+            error=["lw_hanging", "brush_stuck"], now=2)
+        self.assertEqual(titles(notes), ["Upstairs error"])
+        self.assertNotIn("wheel", notes[0].message)
+
+    def test_ignored_to_real_and_real_to_ignored(self):
+        engine = self.make_engine(ignore_codes=("lw_hanging",))
+        self.assertEqual(engine.on_state(
+            "OPS2", generation="gen4", error=["lw_hanging"], now=2), [])
+        notes = engine.on_state(
+            "OPS2", generation="gen4", error=["brush_stuck"], now=3)
+        self.assertEqual(titles(notes), ["Upstairs error"])
+        # Real error replaced by ignored noise: real one reports cleared.
+        notes = engine.on_state(
+            "OPS2", generation="gen4", error=["lw_hanging"], now=4)
+        self.assertEqual(titles(notes), ["Upstairs error cleared"])
+        self.assertEqual(engine.on_state(
+            "OPS2", generation="gen4", now=5), [])
+
+    def test_case_prefix_and_wildcard_matching(self):
+        self.assertEqual(
+            parse_code_patterns(" LW_Hanging , neato.gen4.rw_hanging,,"),
+            ("lw_hanging", "rw_hanging"))
+        engine = self.make_engine(
+            ignore_codes=parse_code_patterns("neato.gen4.*_HANGING"))
+        self.assertEqual(engine.on_state(
+            "OPS2", generation="gen4", error=["RW_HANGING"], now=2), [])
+        self.assertEqual(engine.on_state(
+            "OPS2", generation="gen4",
+            alert=[{"code": "lw_hanging"}], now=3), [])
+
+    def test_only_codes_allowlist_and_ignore_wins(self):
+        engine = self.make_engine(only_codes=("brush_stuck", "dustbin_*"))
+        self.assertEqual(engine.on_state(
+            "OPS2", generation="gen4", error=["lw_hanging"], now=2), [])
+        notes = engine.on_state(
+            "OPS2", generation="gen4", error=["brush_stuck"], now=3)
+        self.assertEqual(titles(notes), ["Upstairs error"])
+        engine = self.make_engine(
+            only_codes=("*_hanging",), ignore_codes=("lw_hanging",))
+        self.assertEqual(engine.on_state(
+            "OPS2", generation="gen4", error=["lw_hanging"], now=2), [])
+        notes = engine.on_state(
+            "OPS2", generation="gen4", error=["rw_hanging"], now=3)
+        self.assertEqual(titles(notes), ["Upstairs error"])
 
 
 if __name__ == "__main__":

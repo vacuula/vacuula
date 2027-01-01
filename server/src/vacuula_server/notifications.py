@@ -8,6 +8,7 @@ state seen for a robot after server start baselines silently.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import logging
 import queue
@@ -38,6 +39,10 @@ class NotificationConfig:
     webhook_url: str | None = None
     click_url: str | None = None  # public base URL of the web app
     events: frozenset = frozenset(ALL_EVENTS)
+    # Robot error/alert codes to never notify about / the only ones to
+    # notify about. Patterns, fnmatch-style (e.g. "*_hanging").
+    ignore_codes: tuple = ()
+    only_codes: tuple = ()
     remind_seconds: int = 0  # 0 = never repeat a still-active error/alert
     offline_seconds: int = 90  # debounce before reporting a robot offline
     low_battery_pct: int = 20
@@ -64,6 +69,8 @@ class NotificationConfig:
             webhook_url=env.NOTIFICATION_WEBHOOK_URL,
             click_url=(env.NOTIFICATION_CLICK_URL or "").rstrip("/") or None,
             events=events,
+            ignore_codes=parse_code_patterns(env.NOTIFICATION_IGNORE_CODES),
+            only_codes=parse_code_patterns(env.NOTIFICATION_ONLY_CODES),
             remind_seconds=max(0, env.NOTIFICATION_REMIND_SECONDS),
             offline_seconds=max(0, env.NOTIFICATION_OFFLINE_SECONDS),
             low_battery_pct=env.NOTIFICATION_LOW_BATTERY_PCT,
@@ -107,29 +114,57 @@ class _RobotTrack:
     low_battery_reported: bool = False
 
 
+def _normalize_code(value) -> str:
+    """Canonical form for code comparison: lowercase, no dotted prefix."""
+    return (str(value).strip().lower().rsplit(".", 1)[-1]
+            .replace("-", "_").replace(" ", "_"))
+
+
+def parse_code_patterns(raw: str | None) -> tuple:
+    """Comma-separated code patterns from an env var -> normalized tuple."""
+    return tuple(
+        _normalize_code(part)
+        for part in (raw or "").split(",") if part.strip())
+
+
+def _code_allowed(code: str, ignore_codes: tuple, only_codes: tuple) -> bool:
+    """Whether an error/alert code may notify. Ignore wins over only."""
+    key = _normalize_code(code)
+    if any(fnmatch.fnmatchcase(key, pat) for pat in ignore_codes):
+        return False
+    return not only_codes or any(
+        fnmatch.fnmatchcase(key, pat) for pat in only_codes)
+
+
 def _humanize(code: str) -> str:
     text = str(code).replace("_", " ").strip()
     return text[:1].upper() + text[1:] if text else ""
 
 
-def _clean(value, generation: str | None = None) -> str:
+def _clean(value, generation: str | None = None,
+           ignore_codes: tuple = (), only_codes: tuple = ()) -> str:
     """Normalize an error/alert field to human-readable text.
 
     Known robot codes map to the web app's English messages (see
     error_messages.py); unknown codes fall back to a humanized form and
     free-text values pass through untouched. Empty/placeholder values
-    mean healthy. Mapping happens before state is stored, so transition
-    comparisons and cleared/reminder messages stay consistent.
+    mean healthy. Codes filtered out by ignore_codes/only_codes also
+    read as healthy, so they produce no push, cleared, or reminder.
+    Mapping happens before state is stored, so transition comparisons
+    and cleared/reminder messages stay consistent.
     """
     if value is None or value is False:
         return ""
     if isinstance(value, (list, tuple)):
-        parts = [_clean(v, generation) for v in value]
+        parts = [_clean(v, generation, ignore_codes, only_codes) for v in value]
         return ", ".join(p for p in parts if p)
     if isinstance(value, dict):
-        return _clean(value.get("code") or value.get("message") or "", generation)
+        return _clean(value.get("code") or value.get("message") or "",
+                      generation, ignore_codes, only_codes)
     text = str(value).strip()
     if text.lower() in ("", "none", "null", "0", "ok", "false"):
+        return ""
+    if not _code_allowed(text, ignore_codes, only_codes):
         return ""
     mapped = describe(text, generation)
     if mapped:
@@ -221,8 +256,13 @@ class NotificationEngine:
             if track.connected is None:
                 track.connected = True
 
-            for kind, current in (("error", _clean(error, generation)),
-                                  ("alert", _clean(alert, generation))):
+            for kind, current in (
+                    ("error", _clean(error, generation,
+                                     self.config.ignore_codes,
+                                     self.config.only_codes)),
+                    ("alert", _clean(alert, generation,
+                                     self.config.ignore_codes,
+                                     self.config.only_codes))):
                 previous = getattr(track, kind)
                 sent_at = getattr(track, f"{kind}_sent_at")
                 if current and current != previous:
@@ -415,9 +455,14 @@ class NotificationService:
             self._thread = threading.Thread(
                 target=self._run, name="vacuula-notifications", daemon=True)
             self._thread.start()
-            logger.info("Notifications on (ntfy=%s webhook=%s events=%s)",
-                        bool(self.config.ntfy_topic), bool(self.config.webhook_url),
-                        ",".join(sorted(self.config.events)))
+            logger.info(
+                "Notifications on (ntfy=%s webhook=%s events=%s%s%s)",
+                bool(self.config.ntfy_topic), bool(self.config.webhook_url),
+                ",".join(sorted(self.config.events)),
+                f" ignore_codes={','.join(self.config.ignore_codes)}"
+                if self.config.ignore_codes else "",
+                f" only_codes={','.join(self.config.only_codes)}"
+                if self.config.only_codes else "")
         return True
 
     def _enqueue(self, notes: list[Notification]) -> None:
